@@ -18,7 +18,7 @@
 
 - `https://book.douban.com/subject/*`（豆瓣读书书详情；**不支持**豆瓣搜索列表）
 - Z-Library 镜像书详情（`/book/*`，只读徽章，不抓下载）
-- Z-Library 镜像搜索列表（`/s/*`，每条结果书名后挂徽章）
+- Z-Library 镜像搜索列表（`/s/*`）与分类列表（`/category/*`，每条结果书名后挂徽章）
 - 镜像主机：
   - `z-library.biz`、`z-library.bz`、`z-library.sk`、`z-lib.sk`、`z-library.im`
   - `1lib.sk`、`z-lib.gd`、`z-lib.gl`、`z-lib.by`、`z-library.website`、`zlib.bz`、`z-library.qa`
@@ -45,7 +45,7 @@
 显示位置：
 
 - **详情页**（豆瓣 / Z-Library `/book/*`）：页面右下角固定浮层；多本命中时面板向上展开。
-- **Z-Library 搜索列表**（`/s/*`）：每条结果的书名后内联徽章（较小）；多本命中时面板向下展开。
+- **Z-Library 搜索/分类列表**（`/s/*`、`/category/*`）：每条结果的书名后内联徽章（较小）；多本命中时面板向下展开。
 
 徽章不显示品牌字。抽不到书名则不显示。
 
@@ -141,3 +141,7 @@ node tests/zlib-isbn.test.mjs
 ## 0.1.14 变更
 
 - 拉丁书名不再按冒号截取 `engMain`/`mainTitle`（Z-Lib 冒号是副标题，截成 `Docker` 会误匹配）；CJK 冒号截取与 slug 整词前缀回退保留。
+
+## 0.1.15
+
+- Z-Library 分类列表（`/category/*`，各镜像）与搜索列表同样挂徽章。

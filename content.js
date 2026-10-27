@@ -155,8 +155,9 @@
 
   function isZLibrarySearchPage() {
     if (!isZlibHost()) return false;
-    // /s/<query> with optional trailing slash / query string
-    return /^\/s\//i.test(location.pathname || "");
+    // /s/<query> 与 /category/<id>（分类列表，DOM 同搜索结果）
+    var path = location.pathname || "";
+    return /^\/s\//i.test(path) || /^\/category\//i.test(path);
   }
 
   function extractZLibraryIsbnFromRoot(root) {
