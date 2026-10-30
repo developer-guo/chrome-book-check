@@ -347,13 +347,16 @@ test("Z-Lib href-slug Docker Deep Dive Zero… ↔ catalog engMain prefix", () =
     JSON.stringify(r)
   );
   assert.equal(r.confidence, "high");
-  // Colon kept in engMain; still matches via slug-prefix (spaces after punct strip)
+  // Colon kept in engMain; matches via latinColonMain variant (or slug-prefix fallback)
   const r2 = BwMatch.matchBook(
     { title: "Docker Deep Dive: Zero to Docker in a Single Book" },
     local
   );
   assert.ok(r2.matches.some((m) => m.slug === "docker-deep-dive"), JSON.stringify(r2));
-  assert.equal(r2.matches[0].reason, "slug-prefix");
+  assert.ok(
+    ["variant", "slug-prefix"].includes(r2.matches[0].reason),
+    "unexpected reason: " + r2.matches[0].reason
+  );
 });
 
 test("Z-Lib Docker: subtitle books must NOT match Docker catalog via bare Docker", () => {
@@ -388,6 +391,68 @@ test("unrelated short containment still miss", () => {
   ];
   const r = BwMatch.matchBook({ title: "人人都能学AI编程" }, local);
   assert.equal(r.matches.length, 0, JSON.stringify(r));
+});
+
+
+test("latinColonMain: ≥2 words before colon; bare Docker skipped", () => {
+  assert.equal(
+    BwMatch.latinColonMain(
+      "Spec-Driven Development with BMAD: Master Agentic Workflows using Cursor, BMAD, and Context Engineering"
+    ),
+    "Spec-Driven Development with BMAD"
+  );
+  assert.equal(
+    BwMatch.latinColonMain(
+      "Spec–Driven Development with BMAD: Master Agentic Workflows using Cursor, BMAD, and Context Engineering"
+    ),
+    "Spec–Driven Development with BMAD"
+  );
+  assert.equal(
+    BwMatch.latinColonMain(
+      "Docker: Complete Guide To Docker For Beginners And Intermediate"
+    ),
+    ""
+  );
+});
+
+test("Ocean/Z-Lib long subtitle BMAD ↔ catalog engMain via latinColonMain", () => {
+  const local = [
+    {
+      title: "Spec-Driven Development with BMAD（规格驱动开发与 BMAD）",
+      slug: "spec-driven-development-bmad",
+      isbn: null
+    }
+  ];
+  for (const title of [
+    "Spec-Driven Development with BMAD: Master Agentic Workflows using Cursor, BMAD, and Context Engineering",
+    "Spec–Driven Development with BMAD: Master Agentic Workflows using Cursor, BMAD, and Context Engineering"
+  ]) {
+    const r = BwMatch.matchBook({ title }, local);
+    assert.ok(
+      r.matches.some((m) => m.slug === "spec-driven-development-bmad"),
+      "miss for " + title + ": " + JSON.stringify(r)
+    );
+    assert.equal(r.confidence, "high");
+  }
+});
+
+test("bare Docker catalog must NOT match Docker: long subtitle via colon prefix", () => {
+  const local = [
+    { title: "Docker", slug: "docker-bare", isbn: null },
+    {
+      title: "Docker Deep Dive（2024版·深入浅出Docker）",
+      slug: "docker-deep-dive",
+      isbn: null
+    }
+  ];
+  const r = BwMatch.matchBook(
+    {
+      title:
+        "Docker: Complete Guide To Docker For Beginners And Intermediate"
+    },
+    local
+  );
+  assert.equal(r.matches.length, 0, "false hit: " + JSON.stringify(r));
 });
 
 console.log("\nPassed", passed, "tests");

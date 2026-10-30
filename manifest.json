@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "带我看书 · 书目检查",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "在豆瓣读书详情、Z-Library 镜像详情/搜索/分类列表与 OceanofPDF 详情/搜索/分类列表检查「带我看书」是否已收录，并可一键打开简介、去搜索或求书。",
   "icons": {
     "16": "icons/icon-16.png",
