@@ -2,14 +2,14 @@
 
 在豆瓣读书与 Z-Library 书详情页检查当前书是否已收录于 [带我看书](https://book.guo.gx.cn)，并一键打开站内简介、去搜索或求书。
 
-侧载自用，不上架应用店。当前版本 `0.1.14`。
+侧载自用，不上架应用店。当前版本 `0.1.16`。
 
 ## 侧载步骤
 
 1. 打开 Chrome，地址栏输入 `chrome://extensions/` 回车。
 2. 打开右上角「开发者模式」。
 3. 点「加载已解压的扩展程序」，选中本目录 `chrome-book-check`（或解压后的同名文件夹）。
-4. 打开豆瓣或 Z-Library 书详情页试用。
+4. 打开豆瓣 / Z-Library / OceanofPDF 书详情或列表页试用。
 5. 书名标题后应出现：「已收录」，或同时出现「去搜索」「求书」。点扩展图标可手动刷新书目缓存。
 
 若已加载过旧版：在扩展页点「重新加载」，或移除后重新选择解压目录。不要只拖 zip 进扩展页（需「已解压」目录）。
@@ -22,6 +22,10 @@
 - 镜像主机：
   - `z-library.biz`、`z-library.bz`、`z-library.sk`、`z-lib.sk`、`z-library.im`
   - `1lib.sk`、`z-lib.gd`、`z-lib.gl`、`z-lib.by`、`z-library.website`、`zlib.bz`、`z-library.qa`
+- OceanofPDF（`oceanofpdf.com` / `www.oceanofpdf.com`）：
+  - 详情：`/authors/.../pdf-...-download/` 或 `pdf-epub-...-download/`（右下角徽章；只读书名/作者/ISBN/链接，不点下载）
+  - 搜索列表：`/?s=…`；分类列表：`/category/…`（每条 `article.entry` 书名后内联徽章）
+  - 作者归档 `/authors/{slug}/`（无 `pdf-*-download`）不当详情
 
 > 0.1.3 起不再注入豆瓣图书搜索列表页。
 
@@ -44,8 +48,8 @@
 
 显示位置：
 
-- **详情页**（豆瓣 / Z-Library `/book/*`）：页面右下角固定浮层；多本命中时面板向上展开。
-- **Z-Library 搜索/分类列表**（`/s/*`、`/category/*`）：每条结果的书名后内联徽章（较小）；多本命中时面板向下展开。
+- **详情页**（豆瓣 / Z-Library `/book/*` / OceanofPDF `pdf-*-download`）：页面右下角固定浮层；多本命中时面板向上展开。
+- **Z-Library 搜索/分类列表**（`/s/*`、`/category/*`）与 **OceanofPDF 搜索/分类列表**（`/?s=`、`/category/*`）：每条结果的书名后内联徽章（较小）；多本命中时面板向下展开。
 
 徽章不显示品牌字。抽不到书名则不显示。
 
@@ -68,18 +72,19 @@ Z-Library 搜索列表结果在自定义元素 `z-bookcard` 的 **open shadow DO
 ```bash
 node tests/match.test.mjs
 node tests/zlib-isbn.test.mjs
+node tests/oceanofpdf-extract.test.mjs
 ```
 
 使用本地 `/workspace/book-ro/catalog.json`（若存在）或内置样例。
 
 ## 已知限制
 
-- 豆瓣仅书详情；Z-Library 支持详情 + 搜索列表；其它购书站暂不支持。
+- 豆瓣仅书详情；Z-Library / OceanofPDF 支持详情 + 搜索/分类列表；其它购书站暂不支持。
 - 豆瓣或 Z-Library DOM 变更可能导致抽不到书名；云端/bot 往往无法抓取 Z-Library 实页（超时/人机校验），选择器按公开文档编写，若结构漂移请把详情页 HTML 另存到 Downloads 以便改选择器。
 - catalog 里多数书无 ISBN，主要靠标题变体精确匹配；同名或主名过短时可能多命中。
 - 简繁转换依赖内置单字表，极少数异体/词汇级繁简可能漏归一。
 - 求书页需在浏览器中打开；站点侧需识别 `author`/`link` 参数才会预填（扩展已带上）。
-- 不跟踪、无远程代码；书目请求仅指向 `book.guo.gx.cn`。不抓取 Z-Library 下载链接。
+- 不跟踪、无远程代码；书目请求仅指向 `book.guo.gx.cn`。不抓取 Z-Library / OceanofPDF 下载链接或点击下载按钮。
 
 ## 0.1.3 变更
 
@@ -145,3 +150,10 @@ node tests/zlib-isbn.test.mjs
 ## 0.1.15
 
 - Z-Library 分类列表（`/category/*`，各镜像）与搜索列表同样挂徽章。
+
+## 0.1.16
+
+- 新增 OceanofPDF（`oceanofpdf.com`）：详情页右下角徽章；搜索（`/?s=`）与分类（`/category/*`）列表每条书名后内联徽章。
+- 详情优先抽 `entry-content` 中 `Full Book Name` / `Author Name` / `ISBN #`（不用 `meta[name=author]`）；脏标题回退去掉 `[PDF]`/`[EPUB]` 与 `Download`。
+- 列表抽 `h2.entry-title a.entry-title-link` + `postmetainfo` 的 Author（或摘要 `Download by`）；只读元数据，不抓下载。
+

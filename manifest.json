@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "带我看书 · 书目检查",
-  "version": "0.1.15",
-  "description": "在豆瓣读书详情与 Z-Library 镜像详情/搜索列表/分类列表检查「带我看书」是否已收录，并可一键打开简介、去搜索或求书。",
+  "version": "0.1.16",
+  "description": "在豆瓣读书详情、Z-Library 镜像详情/搜索/分类列表与 OceanofPDF 详情/搜索/分类列表检查「带我看书」是否已收录，并可一键打开简介、去搜索或求书。",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -37,7 +37,9 @@
     "https://z-library.website/*",
     "https://zlib.bz/*",
     "https://z-library.qa/*",
-    "https://book.guo.gx.cn/*"
+    "https://book.guo.gx.cn/*",
+    "https://oceanofpdf.com/*",
+    "https://www.oceanofpdf.com/*"
   ],
   "content_scripts": [
     {
@@ -78,7 +80,11 @@
         "https://zlib.bz/category/*",
         "https://z-library.qa/book/*",
         "https://z-library.qa/s/*",
-        "https://z-library.qa/category/*"
+        "https://z-library.qa/category/*",
+        "https://oceanofpdf.com/*",
+        "https://oceanofpdf.com/",
+        "https://www.oceanofpdf.com/*",
+        "https://www.oceanofpdf.com/"
       ],
       "js": [
         "content.js"

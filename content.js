@@ -449,16 +449,206 @@
     };
   }
 
+
+  /* ---------- OceanofPDF ---------- */
+
+  function isOceanHost() {
+    var host = String(location.hostname || "").toLowerCase();
+    return host === "oceanofpdf.com" || host === "www.oceanofpdf.com";
+  }
+
+  /** Detail: /authors/{slug}/pdf-...-download/ or pdf-epub-...-download/; not bare /authors/{slug}/ */
+  function isOceanDetailPage() {
+    if (!isOceanHost()) return false;
+    var path = location.pathname || "";
+    if (/^\/authors\/[^/]+\/pdf(?:-epub)?-[^/]*download\/?$/i.test(path)) {
+      return true;
+    }
+    try {
+      if (
+        document.body &&
+        document.body.classList &&
+        document.body.classList.contains("single-post") &&
+        /^\/authors\//i.test(path) &&
+        /download\/?$/i.test(path)
+      ) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function isOceanSearchPage() {
+    if (!isOceanHost()) return false;
+    var q = String(location.search || "");
+    return /(?:^|[?&])s=/.test(q);
+  }
+
+  function isOceanCategoryPage() {
+    if (!isOceanHost()) return false;
+    return /^\/category\//i.test(location.pathname || "");
+  }
+
+  function isOceanListPage() {
+    return isOceanSearchPage() || isOceanCategoryPage();
+  }
+
+  /** Read "Label: value" from entry-content <li><strong>Label:</strong> value</li> */
+  function oceanEntryLiValue(labelRe) {
+    var lis = document.querySelectorAll("div.entry-content li");
+    for (var i = 0; i < lis.length; i++) {
+      var li = lis[i];
+      var strong = li.querySelector("strong");
+      var lab = text(strong);
+      if (!lab || !labelRe.test(lab)) continue;
+      var full = text(li);
+      var rest = full;
+      if (lab && full.indexOf(lab) === 0) {
+        rest = full.slice(lab.length).replace(/^[\s:：]+/, "").trim();
+      } else {
+        // clone without strong
+        var clone = li.cloneNode(true);
+        var s2 = clone.querySelector("strong");
+        if (s2) s2.remove();
+        rest = text(clone);
+      }
+      return rest;
+    }
+    return "";
+  }
+
+  function cleanOceanDirtyTitle(raw) {
+    var t = String(raw || "").replace(/\s+/g, " ").trim();
+    t = t.replace(/^\[(?:PDF|EPUB)\]\s*/i, "");
+    t = t.replace(/^\[(?:PDF|EPUB)\]\s*/i, "");
+    t = t.replace(/\s+Download\s*$/i, "").trim();
+    return t;
+  }
+
+  function extractOceanDetail() {
+    if (!isOceanDetailPage()) return null;
+
+    var title = oceanEntryLiValue(/^Full\s+Book\s+Name\s*:?\s*$/i);
+    var author = oceanEntryLiValue(/^Author\s+Name\s*:?\s*$/i);
+    var isbnRaw = oceanEntryLiValue(/^ISBN\s*#?\s*:?\s*$/i);
+    // Do NOT use meta[name=author] — site staff pen name
+
+    if (!title) {
+      title =
+        cleanOceanDirtyTitle(text(document.querySelector("h1.entry-title"))) ||
+        cleanOceanDirtyTitle(meta('meta[property="og:title"]', "content")) ||
+        "";
+    }
+    if (!title) return null;
+
+    var link = "";
+    var canon = document.querySelector('link[rel="canonical"]');
+    if (canon) link = (canon.getAttribute("href") || "").trim();
+    if (!link) link = String(location.href || "");
+    link = link.split("#")[0].slice(0, 500);
+
+    return {
+      title: title,
+      isbn: cleanIsbn(isbnRaw) || "",
+      author: (author || "").slice(0, 200),
+      link: link,
+      source: "oceanofpdf"
+    };
+  }
+
+  function extractOceanAuthorFromCard(card) {
+    if (!card) return "";
+    var metaEl =
+      card.querySelector("div.postmetainfo") ||
+      card.querySelector(".postmetainfo") ||
+      null;
+    if (metaEl) {
+      var html = metaEl.innerHTML || "";
+      // Author: Name<br> or Author: Name
+      var m = html.match(/Author\s*:\s*([\s\S]*?)(?:<br\s*\/?>|$)/i);
+      if (m) {
+        var a = String(m[1] || "")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (a) return a.slice(0, 200);
+      }
+      var plain = text(metaEl);
+      var m2 = plain.match(/Author\s*:\s*(.+?)(?:\s+Language:|\s+Genre:|$)/i);
+      if (m2) return m2[1].replace(/\s+/g, " ").trim().slice(0, 200);
+    }
+    // Fallback: "… Download by <strong>Author</strong>"
+    var content =
+      card.querySelector("div.entry-content") ||
+      card.querySelector(".entry-content");
+    if (content) {
+      var strongs = content.querySelectorAll("strong");
+      for (var i = 0; i < strongs.length; i++) {
+        var prev = strongs[i].previousSibling;
+        var prevText = "";
+        while (prev) {
+          if (prev.nodeType === 3) {
+            prevText = String(prev.textContent || "") + prevText;
+          } else if (prev.nodeType === 1) {
+            break;
+          }
+          prev = prev.previousSibling;
+        }
+        if (/Download\s+by\s*$/i.test(prevText) || /by\s*$/i.test(prevText)) {
+          var nm = text(strongs[i]);
+          if (nm) return nm.slice(0, 200);
+        }
+      }
+      var ct = text(content);
+      var m3 = ct.match(/Download\s+by\s+([^.]+?)(?:\.|$)/i);
+      if (m3) return m3[1].replace(/\s+/g, " ").trim().slice(0, 200);
+    }
+    return "";
+  }
+
+  function extractOceanListItem(card) {
+    if (!card) return null;
+    var titleA =
+      card.querySelector("h2.entry-title a.entry-title-link") ||
+      card.querySelector("h2.entry-title a") ||
+      card.querySelector(".entry-title a") ||
+      null;
+    var title = text(titleA);
+    if (!title) return null;
+    title = cleanOceanDirtyTitle(title);
+    if (!title) return null;
+
+    var href = titleA ? titleA.getAttribute("href") || titleA.href || "" : "";
+    var link = absoluteBookUrl(href);
+    // drop #more-… fragments already handled by absoluteBookUrl (#)
+
+    var titleEl = card.querySelector("h2.entry-title") || titleA;
+
+    return {
+      title: title,
+      isbn: "",
+      author: extractOceanAuthorFromCard(card),
+      link: link,
+      source: "oceanofpdf",
+      titleEl: titleEl,
+      titleLink: titleA
+    };
+  }
+
+
   /* ---------- Unified page routing ---------- */
 
   function extractPageMeta() {
     if (isDoubanSubjectPage()) return extractDoubanSubject();
     if (isZLibraryBookPage()) return extractZLibraryBook();
+    if (isOceanDetailPage()) return extractOceanDetail();
     return null;
   }
 
   function isSupportedBookPage() {
-    return isDoubanSubjectPage() || isZLibraryBookPage();
+    return (
+      isDoubanSubjectPage() || isZLibraryBookPage() || isOceanDetailPage()
+    );
   }
 
   /* ---------- URLs / dismiss ---------- */
@@ -1184,6 +1374,155 @@
     }
   }
 
+
+  /* ---------- OceanofPDF list (search / category) ---------- */
+
+  function findOceanListCards() {
+    var root =
+      document.querySelector("main#genesis-content") ||
+      document.querySelector("#genesis-content") ||
+      document.querySelector("main.content") ||
+      document;
+    var cards = root.querySelectorAll(
+      "article.entry, article.post.entry, article.type-post"
+    );
+    var out = [];
+    var seen = [];
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (seen.indexOf(c) !== -1) continue;
+      if (c.hasAttribute("hidden")) continue;
+      if (c.getAttribute("aria-hidden") === "true") continue;
+      // skip if nested somehow
+      if (!c.querySelector("h2.entry-title a, .entry-title a")) continue;
+      seen.push(c);
+      out.push(c);
+    }
+    return out;
+  }
+
+  function oceanCardAlreadyMarked(card) {
+    if (!card) return true;
+    if (card.getAttribute("data-bw") === "1") return true;
+    if (card.querySelector(".bw-book-root")) return true;
+    return false;
+  }
+
+  function mountOceanListBadge(metaInfo, node) {
+    if (!metaInfo || !node) return false;
+    // Prefer after h2.entry-title (inline next to title), else after title link
+    if (metaInfo.titleEl && insertAfter(metaInfo.titleEl, node)) return true;
+    if (metaInfo.titleLink && insertAfter(metaInfo.titleLink, node)) return true;
+    return false;
+  }
+
+  function processOceanListCard(card, done) {
+    if (!card) {
+      done();
+      return;
+    }
+    if (oceanCardAlreadyMarked(card)) {
+      done();
+      return;
+    }
+    var metaInfo = extractOceanListItem(card);
+    if (!metaInfo || !metaInfo.title) {
+      done();
+      return;
+    }
+
+    var getLiveMeta = function () {
+      return extractOceanListItem(card);
+    };
+
+    var loading = buildUi(
+      { kind: "loading", matches: [] },
+      { placement: "inline", sessionDismiss: false, getLiveMeta: getLiveMeta }
+    );
+    if (!mountOceanListBadge(metaInfo, loading)) {
+      card.appendChild(loading);
+    }
+    card.setAttribute("data-bw", "1");
+
+    matchOne(metaInfo, function (state) {
+      var live = extractOceanListItem(card) || metaInfo;
+      var existing = card.querySelector(".bw-book-root");
+      if (existing) {
+        try {
+          existing.remove();
+        } catch (e) {}
+      }
+      var node = buildUi(state, {
+        placement: "inline",
+        sessionDismiss: false,
+        getLiveMeta: getLiveMeta
+      });
+      if (!mountOceanListBadge(live, node)) {
+        card.appendChild(node);
+      }
+      done();
+    });
+  }
+
+  var oceanListObserver = null;
+  var oceanListTimer = null;
+
+  function runOceanListPass() {
+    if (!isOceanListPage()) return;
+    var cards = findOceanListCards();
+    var pending = [];
+    for (var i = 0; i < cards.length; i++) {
+      if (!oceanCardAlreadyMarked(cards[i])) pending.push(cards[i]);
+    }
+    if (!pending.length) return;
+
+    var idx = 0;
+    var active = 0;
+    function next() {
+      while (active < LIST_CONCURRENCY && idx < pending.length) {
+        active++;
+        var card = pending[idx++];
+        processOceanListCard(card, function () {
+          active--;
+          next();
+        });
+      }
+    }
+    next();
+  }
+
+  function scheduleOceanListPass() {
+    if (oceanListTimer) clearTimeout(oceanListTimer);
+    oceanListTimer = setTimeout(function () {
+      oceanListTimer = null;
+      runOceanListPass();
+    }, 250);
+  }
+
+  function observeOceanList() {
+    var box =
+      document.querySelector("main#genesis-content") ||
+      document.querySelector("#genesis-content") ||
+      document.querySelector("main.content") ||
+      document.body;
+    if (!box) return;
+    if (oceanListObserver) return;
+    oceanListObserver = new MutationObserver(function () {
+      scheduleOceanListPass();
+    });
+    oceanListObserver.observe(box, { childList: true, subtree: true });
+  }
+
+  function runOceanListPage() {
+    runOceanListPass();
+    observeOceanList();
+    var delays = [300, 800, 1500, 3000];
+    for (var di = 0; di < delays.length; di++) {
+      setTimeout(runOceanListPass, delays[di]);
+    }
+  }
+
+
   function boot() {
     if (isSupportedBookPage()) {
       runBookPage();
@@ -1191,6 +1530,10 @@
     }
     if (isZLibrarySearchPage()) {
       runSearchPage();
+      return;
+    }
+    if (isOceanListPage()) {
+      runOceanListPage();
     }
   }
 
